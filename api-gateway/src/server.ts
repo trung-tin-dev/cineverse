@@ -3,6 +3,7 @@ import express from "express";
 import cors from "cors";
 import helmet from "helmet";
 import rateLimit from "express-rate-limit";
+import { verifyJwt } from "./middlewares/auth.js";
 import { createProxyMiddleware } from "http-proxy-middleware";
 
 const app = express();
@@ -68,10 +69,18 @@ const createServiceProxy = (target: string, basePath: string, serviceName: strin
   });
 
 // 5. Định tuyến sang auth-service (4001) - đặt TRƯỚC express.json()
+// Route công khai (không cần JWT)
 app.use("/api/auth", authLimiter, createServiceProxy(authServiceUrl, "/api/auth", "auth-service"));
 app.use("/api/me", createServiceProxy(authServiceUrl, "/api/me", "auth-service"));
 
 // (Sau này thêm cinema-service, booking-service... tương tự ở đây)
+// Route cần đăng nhập (ví dụ: cinema-service, booking-service sau này)
+// Gateway verify JWT -> gắn req.headers["x-user-id"] -> proxy tự động chuyển tiếp xuống service con
+app.use(
+  "/api/bookings",
+  verifyJwt,
+  createServiceProxy(process.env.BOOKING_SERVICE_URL || "http://localhost:4003", "/api/bookings", "booking-service")
+);
 
 app.use(express.json({ limit: "1mb" }));
 
