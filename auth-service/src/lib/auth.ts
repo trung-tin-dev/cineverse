@@ -20,10 +20,26 @@ export const auth = betterAuth({
     "http://localhost:3000", // Next.js web
     "http://localhost:4000", // API Gateway
   ],
+  user: {
+    additionalFields: {
+      role: {
+        type: "string",
+        required: false,
+        defaultValue: "customer",
+        input: false, // Quan trọng: chặn user tự truyền role="admin" khi đăng ký!
+      },
+    },
+  },
   plugins: [
     jwt({
       jwt: {
         expirationTime: "15m",
+        definePayload: ({ user }) => ({
+          sub: user.id,
+          email: user.email,
+          name: user.name,
+          role: (user as { role?: string }).role ?? "customer",
+        }),
       },
     }),
     emailOTP({

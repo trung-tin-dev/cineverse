@@ -3,7 +3,7 @@ import express from "express";
 import cors from "cors";
 import helmet from "helmet";
 import { rateLimit } from 'express-rate-limit';
-import { verifyJwt } from "./middlewares/auth.js";
+import { requireRole, verifyJwt } from "./middlewares/auth.js";
 import { createProxyMiddleware } from "http-proxy-middleware";
 
 const app = express();
@@ -73,6 +73,8 @@ const createServiceProxy = (target: string, basePath: string, serviceName: strin
 app.use("/api/auth", authLimiter, createServiceProxy(authServiceUrl, "/api/auth", "auth-service"));
 app.use("/api/me", createServiceProxy(authServiceUrl, "/api/me", "auth-service"));
 
+
+
 // (Sau này thêm cinema-service, booking-service... tương tự ở đây)
 // Route cần đăng nhập (ví dụ: cinema-service, booking-service sau này)
 // Gateway verify JWT -> gắn req.headers["x-user-id"] -> proxy tự động chuyển tiếp xuống service con
@@ -87,3 +89,31 @@ app.use(express.json({ limit: "1mb" }));
 app.listen(port, () => {
   console.log(`api-gateway running on http://localhost:${port}`);
 });
+
+
+// Test: Chỉ admin mới vào được
+// app.get("/api/test/admin", verifyJwt, requireRole("admin"), (req, res) => {
+//   res.json({
+//     ok: true,
+//     message: "Bạn có quyền admin!",
+//     userId: req.headers["x-user-id"],
+//     role: req.headers["x-user-role"],
+//   });
+// });
+
+// // Test: Ai đã đăng nhập (có JWT hợp lệ) đều vào được
+// app.get("/api/test/me", verifyJwt, (req, res) => {
+//   res.json({
+//     ok: true,
+//     userId: req.headers["x-user-id"],
+//     email: req.headers["x-user-email"],
+//     role: req.headers["x-user-role"],
+//   });
+// });
+
+
+
+// Sau này khi bạn dựng cinema-service hay route quản lý tài khoản, chỉ cần viết gọn như sau trong api-gateway/src/server.ts:
+// app.use("/api/admin/users", verifyJwt, requireRole("admin"), createServiceProxy(...));
+// app.use("/api/cinema-admin", verifyJwt, requireRole("cinema_admin", "admin"), createServiceProxy(...));
+// app.use("/api/staff", verifyJwt, requireRole("cinema_staff", "cinema_admin", "admin"), createServiceProxy(...));
